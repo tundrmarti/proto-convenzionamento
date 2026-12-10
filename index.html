@@ -36,6 +36,9 @@ p{margin:0}
 .btn.primary{background:var(--brand-base)}
 @media(hover:hover){.btn.primary:hover{background:var(--brand-subtle)}}
 .btn.primary:active{background:var(--brand-highlighted)}
+.btn.secondary{background:transparent;box-shadow:inset 0 0 0 1.5px var(--content-default)}
+@media(hover:hover){.btn.secondary:hover{background:var(--surface-page-subtle)}}
+.btn.secondary:active{background:var(--border-subtle)}
 :focus-visible{outline:2px solid #a6a6a5;outline-offset:2px}
 
 /* Bottom sheet (Card / Bottom sheet) */
@@ -52,6 +55,7 @@ p{margin:0}
 .or{display:flex;align-items:center;gap:12px;color:var(--content-muted);font-size:14px;line-height:25px;margin:0 0 16px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--border-subtle)}
 .sheet .note{font-size:14px;line-height:25px;color:var(--content-default);margin:12px auto 0;max-width:32ch}
+.sheet .hint{font-size:14px;line-height:22px;color:var(--content-muted);margin:8px auto 16px;max-width:34ch}
 .link.inline{display:inline;min-height:0;font-size:inherit;line-height:inherit;padding:10px 0;margin:-10px 0}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-12px);opacity:0;transition:.2s cubic-bezier(0,0,.58,1);z-index:30;background:var(--surface-base);box-shadow:var(--shadow-md);border-radius:8px;padding:10px 14px;display:flex;gap:8px;align-items:center;font:600 14px/25px var(--font-body);width:max-content;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -76,8 +80,9 @@ p{margin:0}
  <p class="sub">Fai inquadrare il QR al gestore: si apre la pagina per convenzionarsi.</p>
  <div class="qrbox" id="qr" aria-label="QR code per convenzionarsi"></div>
  <div class="or">oppure</div>
- <a class="btn primary" id="mailBtn">Invia per email</a>
- <p class="note">Puoi anche <button class="link inline" id="copyBtn" type="button">copiare il messaggio</button> e mandarlo al gestore come preferisci.</p>
+ <button class="btn primary" id="shareBtn" type="button" aria-describedby="shareHint">Condividi</button>
+ <p class="hint" id="shareHint">Copiamo il messaggio anche negli appunti: se l’app che scegli mostra solo il link, puoi incollarlo tu.</p>
+ <a class="btn secondary" id="mailBtn">Invia per email</a>
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="#257635" stroke-width="1.6"/><path d="m6 10 3 3 5-6" stroke="#257635" stroke-width="1.8" fill="none"/></svg><span id="toastText"></span></div>
@@ -2388,7 +2393,7 @@ const CONFIG={
  utm:true                                        // aggiunge utm_source/medium per misurare il canale
 };
 const withUtm=(u,medium)=>{if(!CONFIG.utm)return u;try{const x=new URL(u);x.searchParams.set('utm_source','tundr');x.searchParams.set('utm_medium',medium);x.searchParams.set('utm_campaign','invita-locale');return x.toString()}catch(e){return u}};
-const link={qr:withUtm(CONFIG.merchantUrl,'qr'),mail:withUtm(CONFIG.merchantUrl,'email'),copy:withUtm(CONFIG.merchantUrl,'link')};
+const link={qr:withUtm(CONFIG.merchantUrl,'qr'),mail:withUtm(CONFIG.merchantUrl,'email'),share:withUtm(CONFIG.merchantUrl,'share')};
 
 const mailSubject='Accettate i Buoni Pasto Tundr?';
 const mailBody=u=>`Buongiorno,
@@ -2417,11 +2422,24 @@ $('openSheet').addEventListener('click',open);$('closeSheet').addEventListener('
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&app.classList.contains('open'))close()});
 
 let tt;const toast=t=>{$('toastText').textContent=t;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)};
-$('copyBtn').addEventListener('click',async()=>{
- const text=mailSubject+'\n\n'+mailBody(link.copy);
- try{await navigator.clipboard.writeText(text);toast('Messaggio copiato')}
- catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
-  try{document.execCommand('copy');toast('Messaggio copiato')}catch(_){toast('Copia non riuscita: apri "Leggi il messaggio"')}ta.remove()}
+/* Copia di riserva per browser senza Clipboard API */
+const legacyCopy=text=>{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+ let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok};
+const copyText=async text=>{try{await navigator.clipboard.writeText(text);return true}catch(e){return legacyCopy(text)}};
+const fallbackCopy=async text=>toast(await copyText(text)?'Messaggio copiato, incollalo dove vuoi':'Copia non riuscita, riprova');
+
+$('shareBtn').addEventListener('click',()=>{
+ const fullText=mailSubject+'\n\n'+mailBody(link.share);
+ if(!navigator.share){fallbackCopy(fullText);return}
+ /* Nello stesso tap: copia senza await, poi share, così Safari iOS non perde il gesto dell'utente.
+    Alcune app (Instagram, Facebook, a volte LinkedIn) tengono solo il link: il testo resta negli appunti. */
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(fullText).catch(()=>{});
+ /* Nel pannello il link va in url: il testo si ferma prima, così non compare due volte */
+ const shareText=mailBody('').replace(/\s*Trovate tutte le informazioni[^\n]*/,'').trim();
+ navigator.share({title:mailSubject,text:shareText,url:link.share}).catch(e=>{
+  if(e&&e.name==='AbortError')return;   // l'utente ha chiuso il pannello senza condividere
+  fallbackCopy(fullText);
+ });
 });
 }
 </script>
