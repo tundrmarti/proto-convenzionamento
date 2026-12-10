@@ -36,9 +36,6 @@ p{margin:0}
 .btn.primary{background:var(--brand-base)}
 @media(hover:hover){.btn.primary:hover{background:var(--brand-subtle)}}
 .btn.primary:active{background:var(--brand-highlighted)}
-.btn.secondary{background:transparent;box-shadow:inset 0 0 0 1.5px var(--content-default)}
-@media(hover:hover){.btn.secondary:hover{background:var(--surface-page-subtle)}}
-.btn.secondary:active{background:var(--border-subtle)}
 :focus-visible{outline:2px solid #a6a6a5;outline-offset:2px}
 
 /* Bottom sheet (Card / Bottom sheet) */
@@ -55,7 +52,7 @@ p{margin:0}
 .or{display:flex;align-items:center;gap:12px;color:var(--content-muted);font-size:14px;line-height:25px;margin:0 0 16px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--border-subtle)}
 .sheet .note{font-size:14px;line-height:25px;color:var(--content-default);margin:12px auto 0;max-width:32ch}
-.sheet .hint{font-size:14px;line-height:22px;color:var(--content-muted);margin:8px auto 16px;max-width:34ch}
+.sheet .hint{font-size:14px;line-height:22px;color:var(--content-muted);margin:8px 0 0}
 .link.inline{display:inline;min-height:0;font-size:inherit;line-height:inherit;padding:10px 0;margin:-10px 0}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-12px);opacity:0;transition:.2s cubic-bezier(0,0,.58,1);z-index:30;background:var(--surface-base);box-shadow:var(--shadow-md);border-radius:8px;padding:10px 14px;display:flex;gap:8px;align-items:center;font:600 14px/25px var(--font-body);width:max-content;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -69,7 +66,7 @@ p{margin:0}
   <h1>Invita un locale nella rete Buoni Pasto</h1>
   <p class="lead">Invitalo a convenzionarsi, così potrai pagare lì con i tuoi Buoni Pasto. Prima però cercalo sulla mappa dei locali convenzionati: se c’è già, puoi usarli da subito senza convenzionarlo.</p>
   <button class="btn primary cta" id="openSheet" type="button">Invita il locale</button>
-  <p class="alt">Non riesci a parlare con il gestore? <span class="link inline">Segnalalo con il form</span></p>
+  <p class="alt">Non riesci a parlare con l’esercente? <span class="link inline">Segnalalo con il form</span></p>
  </main>
 </div>
 
@@ -77,12 +74,11 @@ p{margin:0}
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
  <button class="close" id="closeSheet" type="button" aria-label="Chiudi"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14" stroke="#272726" stroke-width="1.5" stroke-linecap="round"/></svg></button>
  <h2 id="sheetTitle">Invita il locale</h2>
- <p class="sub">Fai inquadrare il QR al gestore: si apre la pagina per convenzionarsi.</p>
+ <p class="sub">Fai inquadrare il QR all’esercente: si apre la pagina per convenzionarsi.</p>
  <div class="qrbox" id="qr" aria-label="QR code per convenzionarsi"></div>
  <div class="or">oppure</div>
- <button class="btn primary" id="shareBtn" type="button" aria-describedby="shareHint">Condividi</button>
- <p class="hint" id="shareHint">Copiamo il messaggio anche negli appunti: se l’app che scegli mostra solo il link, puoi incollarlo tu.</p>
- <a class="btn secondary" id="mailBtn">Invia per email</a>
+ <button class="btn primary" id="shareBtn" type="button" aria-describedby="shareHint">Invia le informazioni</button>
+ <p class="hint" id="shareHint">L’esercente riceverà un messaggio con il link alla pagina per convenzionarsi online.</p>
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="#257635" stroke-width="1.6"/><path d="m6 10 3 3 5-6" stroke="#257635" stroke-width="1.8" fill="none"/></svg><span id="toastText"></span></div>
@@ -2393,7 +2389,7 @@ const CONFIG={
  utm:true                                        // aggiunge utm_source/medium per misurare il canale
 };
 const withUtm=(u,medium)=>{if(!CONFIG.utm)return u;try{const x=new URL(u);x.searchParams.set('utm_source','tundr');x.searchParams.set('utm_medium',medium);x.searchParams.set('utm_campaign','invita-locale');return x.toString()}catch(e){return u}};
-const link={qr:withUtm(CONFIG.merchantUrl,'qr'),mail:withUtm(CONFIG.merchantUrl,'email'),share:withUtm(CONFIG.merchantUrl,'share')};
+const link={qr:withUtm(CONFIG.merchantUrl,'qr'),share:withUtm(CONFIG.merchantUrl,'share')};
 
 const mailSubject='Accettate i Buoni Pasto Tundr?';
 const mailBody=u=>`Buongiorno,
@@ -2407,7 +2403,6 @@ Trovate tutte le informazioni qui per il convenzionamento: ${u}
 Grazie e a presto!`;
 
 const $=id=>document.getElementById(id);
-$('mailBtn').href='mailto:?subject='+encodeURIComponent(mailSubject)+'&body='+encodeURIComponent(mailBody(link.mail));
 
 try{const q=qrcode(0,'M');q.addData(link.qr);q.make();
  const n=q.getModuleCount(),m=2,s=n+m*2;let d='';
